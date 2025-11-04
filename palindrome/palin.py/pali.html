@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Palindrome Words Finder</title>
+  <style>
+    :root{font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;padding:0;margin:0}
+    body{display:flex;min-height:100vh;align-items:center;justify-content:center;background:#f4f6f8;color:#111}
+    .card{width:900px;max-width:95%;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(20,30,50,0.08);padding:20px;display:grid;grid-template-columns:1fr 320px;gap:18px}
+    h1{margin:0 0 8px;font-size:20px}
+    textarea{width:100%;height:320px;border-radius:8px;border:1px solid #e2e6ea;padding:12px;font-size:15px;resize:vertical}
+    .controls{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+    .btn{background:#0b74ff;color:#fff;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .small{font-size:13px;color:#555}
+    .panel{background:#fbfdff;border:1px solid #eef4ff;padding:12px;border-radius:10px;height:100%;overflow:auto}
+    .pal{display:inline-block;background:#fff7e6;border-radius:6px;padding:3px 6px;margin:3px 4px;border:1px solid #ffe8b8}
+    .summary{margin-top:10px;font-size:14px}
+    label{font-size:13px;color:#333}
+    input[type=number]{width:70px;padding:6px;border-radius:6px;border:1px solid #d8dde3}
+    .highlighted{background:linear-gradient(90deg,rgba(11,116,255,0.12),rgba(11,116,255,0.06));border-radius:4px;padding:1px 3px}
+    footer{font-size:12px;color:#888;margin-top:12px}
+    @media(max-width:880px){.card{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="card" role="application" aria-label="Palindrome Words Finder">
+    <div>
+      <h1>Palindrome Words Finder</h1>
+      <div class="controls" aria-hidden="false">
+        <label><input id="optIgnorePunct" type="checkbox" checked /> Ignore punctuation</label>
+        <label style="margin-left:6px">Min length <input id="minLen" type="number" min="2" value="2" /></label>
+        <button id="btnFind" class="btn">Find</button>
+        <button id="btnClear" style="margin-left:6px" class="btn" aria-hidden="false">Clear</button>
+      </div>
+      <textarea id="inputText" placeholder="Type or paste text here...">Madam, I'm Adam. level rotor civic stats noon kayak refer redivider</textarea>
+      <div class="small summary">Type text and click <strong>Find</strong>. Palindromes are highlighted and listed to the right.</div>
+      <div id="preview" style="margin-top:12px"></div>
+      <footer>Tip: toggle "Ignore punctuation" to treat only letters & numbers.</footer>
+    </div>
+
+    <aside>
+      <div class="panel" aria-live="polite">
+        <h3 style="margin-top:0;margin-bottom:8px">Palindromic words</h3>
+        <div id="palList"><em>No search yet — click Find.</em></div>
+        <div style="margin-top:12px">
+          <strong>Counts</strong>
+          <div id="counts" style="margin-top:6px" class="small">—</div>
+        </div>
+        <div style="margin-top:12px">
+          <strong>Options</strong>
+          <div class="small" style="margin-top:6px">
+            - Palindromes are matched case-insensitively.<br/>
+            - Minimum length set by the control.
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    function normalize(word, ignorePunct) {
+      if (ignorePunct) {
+        return word.replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+      } else {
+        return word.replace(/[^A-Za-z0-9']/g, '').toLowerCase();
+      }
+    }
+
+    function isPalindrome(s) {
+      return s.length >= 2 && s === s.split('').reverse().join('');
+    }
+
+    function findPalindromes(text, ignorePunct, minLen) {
+      const words = text.match(/[A-Za-z0-9']+/g) || [];
+      const found = new Map();
+      words.forEach(w => {
+        const norm = normalize(w, ignorePunct);
+        if (norm.length >= minLen && isPalindrome(norm)) {
+          if (!found.has(norm)) found.set(norm, {orig: new Set(), count:0});
+          found.get(norm).orig.add(w);
+          found.get(norm).count++;
+        }
+      });
+      // convert to array sorted by alphabet
+      return Array.from(found.entries()).sort((a,b)=> a[0].localeCompare(b[0]));
+    }
+
+    function highlightText(text, palSet, ignorePunct, minLen) {
+      // Build highlighted HTML by splitting on word tokens and wrapping palindrome tokens
+      return text.replace(/([A-Za-z0-9']+)/g, function(m){
+        const norm = normalize(m, ignorePunct);
+        if (norm.length >= minLen && palSet.has(norm)) {
+          return '<span class="highlighted">'+m+'</span>';
+        }
+        return m;
+      }).replace(/\n/g, '<br/>');
+    }
+
+    const btnFind = document.getElementById('btnFind');
+    const btnClear = document.getElementById('btnClear');
+    const inputText = document.getElementById('inputText');
+    const palList = document.getElementById('palList');
+    const counts = document.getElementById('counts');
+    const preview = document.getElementById('preview');
+
+    function runFind() {
+      const text = inputText.value;
+      const ignorePunct = document.getElementById('optIgnorePunct').checked;
+      const minLen = parseInt(document.getElementById('minLen').value, 10) || 2;
+
+      const pals = findPalindromes(text, ignorePunct, minLen);
+      if (pals.length === 0) {
+        palList.innerHTML = '<em>No palindrome words found.</em>';
+        counts.textContent = '0 unique';
+      } else {
+        palList.innerHTML = pals.map(([norm, meta]) => {
+          const origs = Array.from(meta.orig).slice(0,3).join(', ');
+          return `<div><span class="pal">${norm}</span> <span class="small">(${meta.count} occurrences — examples: ${origs})</span></div>`;
+        }).join('');
+        counts.textContent = pals.length + ' unique';
+      }
+
+      const palSet = new Set(pals.map(p=>p[0]));
+      preview.innerHTML = highlightText(text, palSet, ignorePunct, minLen);
+    }
+
+    btnFind.addEventListener('click', runFind);
+    btnClear.addEventListener('click', ()=> {
+      inputText.value = '';
+      palList.innerHTML = '<em>cleared</em>';
+      counts.textContent = '—';
+      preview.innerHTML = '';
+      inputText.focus();
+    });
+
+    // run once on load
+    runFind();
+  </script>
+</body>
+</html>
